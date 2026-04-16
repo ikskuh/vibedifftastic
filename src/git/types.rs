@@ -1,17 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum DiffType {
     Unstaged,
     Staged,
+    #[default]
     All,
-}
-
-impl Default for DiffType {
-    fn default() -> Self {
-        DiffType::All
-    }
 }
 
 impl DiffType {
@@ -53,6 +48,8 @@ pub struct FileDiff {
     pub additions: i32,
     pub deletions: i32,
     pub is_binary: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
     pub chunks: Vec<DiffChunk>,
 }
 

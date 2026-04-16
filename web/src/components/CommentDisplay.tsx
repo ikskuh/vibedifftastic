@@ -15,8 +15,8 @@ export default function CommentDisplay({ comments, onDelete }: CommentDisplayPro
           <div className="flex justify-between items-center pb-1 mb-1 border-b border-[#e1e4e8] dark:border-[#30363d]">
             <div className="text-xs text-[#586069] dark:text-[#8b949e]">
               {comment.lineEnd !== comment.line
-                ? `Comment on lines ${Math.abs(comment.line)} to ${Math.abs(comment.lineEnd)}`
-                : `Comment on line ${Math.abs(comment.line)}`}
+                ? `Comment on lines ${String(Math.abs(comment.line))} to ${String(Math.abs(comment.lineEnd))}`
+                : `Comment on line ${String(Math.abs(comment.line))}`}
             </div>
             <div className="flex items-center gap-2">
               <div className="text-xs text-[#586069] dark:text-[#8b949e] whitespace-nowrap">

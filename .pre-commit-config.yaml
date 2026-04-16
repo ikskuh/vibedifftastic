@@ -8,16 +8,13 @@ repos:
       - id: check-added-large-files
       - id: check-merge-conflict
 
-  - repo: https://github.com/dnephin/pre-commit-golang
-    rev: v0.5.1
+  - repo: local
     hooks:
-      - id: go-fmt
-      - id: go-vet
-      #- id: go-imports
-      #- id: go-cyclo
-      #  args: [-over=15]
-      - id: golangci-lint
-      - id: go-mod-tidy
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all -- --check
+        language: system
+        pass_filenames: false
 
   - repo: https://github.com/pre-commit/mirrors-eslint
     rev: v9.32.0

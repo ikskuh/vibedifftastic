@@ -43,7 +43,7 @@ export default function FileDiff({
   wrapLines = false
 }: FileDiffProps): React.ReactElement {
   const lineOrder = useMemo(() =>
-    (file.chunks ?? []).flatMap(chunk =>
+    file.chunks.flatMap(chunk =>
       chunk.lines.map(line => lineKey(line))
     ), [file.chunks])
 
@@ -109,64 +109,74 @@ export default function FileDiff({
 
       {/* Diff Content */}
       {!collapsed && (
-        <div className="overflow-x-auto">
-          <table className="split-diff-table w-full">
-            <tbody>
-              {file.chunks.map((chunk, chunkIndex) => (
-                <React.Fragment key={chunkIndex}>
-                  {/* Chunk Header */}
-                  <tr>
-                    <td colSpan={4} className="px-[10px] py-1 text-xs font-mono text-left" style={{ backgroundColor: 'var(--color-hunk-bg)', color: 'var(--color-hunk-text)' }}>
-                      {chunk.header}
-                    </td>
-                  </tr>
+        <div>
+          {file.error && (
+            <div className="m-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
+              <p className="text-red-600 dark:text-red-400 whitespace-pre overflow-x-auto">{file.error}</p>
+            </div>
+          )}
 
-                  {/* Split View Lines */}
-                  {chunk.lines.map((line, lineIndex) => {
-                    const key = lineKey(line)
-                    const comments = getCommentsForLine(file.path, key)
+          {file.chunks.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="split-diff-table w-full">
+                <tbody>
+                  {file.chunks.map((chunk, chunkIndex) => (
+                    <React.Fragment key={chunkIndex}>
+                      {/* Chunk Header */}
+                      <tr>
+                        <td colSpan={4} className="px-[10px] py-1 text-xs font-mono text-left" style={{ backgroundColor: 'var(--color-hunk-bg)', color: 'var(--color-hunk-text)' }}>
+                          {chunk.header}
+                        </td>
+                      </tr>
 
-                    return (
-                      <React.Fragment key={`${String(chunkIndex)}-${String(lineIndex)}`}>
-                        <tr className="group">
-                          <DiffLineSplitSide
-                            line={line}
-                            side="lhs"
-                            language={language}
-                            onDragStart={() => { handleDragStart(key); }}
-                            isInSelection={selectedLines.has(key)}
-                            isInCommentRange={commentRangeLines.has(key)}
-                            wrapLines={wrapLines}
-                            onMouseEnter={() => { handleDragEnter(key); }}
-                          />
-                          <DiffLineSplitSide
-                            line={line}
-                            side="rhs"
-                            language={language}
-                            onDragStart={() => { handleDragStart(key); }}
-                            isInSelection={selectedLines.has(key)}
-                            isInCommentRange={commentRangeLines.has(key)}
-                            wrapLines={wrapLines}
-                            onMouseEnter={() => { handleDragEnter(key); }}
-                          />
-                        </tr>
-                        {comments.length > 0 && (
-                          <tr>
-                            <td colSpan={4} className="p-0">
-                              <CommentDisplay
-                                comments={comments}
-                                onDelete={(id) => { void onDeleteComment(id); }}
+                      {/* Split View Lines */}
+                      {chunk.lines.map((line, lineIndex) => {
+                        const key = lineKey(line)
+                        const comments = getCommentsForLine(file.path, key)
+
+                        return (
+                          <React.Fragment key={`${String(chunkIndex)}-${String(lineIndex)}`}>
+                            <tr className="group">
+                              <DiffLineSplitSide
+                                line={line}
+                                side="lhs"
+                                language={language}
+                                onDragStart={() => { handleDragStart(key); }}
+                                isInSelection={selectedLines.has(key)}
+                                isInCommentRange={commentRangeLines.has(key)}
+                                wrapLines={wrapLines}
+                                onMouseEnter={() => { handleDragEnter(key); }}
                               />
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
-                    )
-                  })}
-                </React.Fragment>
-              ))}
-            </tbody>
-          </table>
+                              <DiffLineSplitSide
+                                line={line}
+                                side="rhs"
+                                language={language}
+                                onDragStart={() => { handleDragStart(key); }}
+                                isInSelection={selectedLines.has(key)}
+                                isInCommentRange={commentRangeLines.has(key)}
+                                wrapLines={wrapLines}
+                                onMouseEnter={() => { handleDragEnter(key); }}
+                              />
+                            </tr>
+                            {comments.length > 0 && (
+                              <tr>
+                                <td colSpan={4} className="p-0">
+                                  <CommentDisplay
+                                    comments={comments}
+                                    onDelete={(id) => { void onDeleteComment(id); }}
+                                  />
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        )
+                      })}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>

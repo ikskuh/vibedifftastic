@@ -1,7 +1,7 @@
 use std::process::Command;
+use tracing::error;
 
 use super::difftastic;
-use super::parser::DiffParser;
 use super::translate;
 use super::types::*;
 
@@ -29,79 +29,10 @@ impl Service {
         self.get_diff_difftastic(diff_type)
     }
 
-    fn get_diff_git(
-        &self,
-        diff_type: DiffType,
-        context_lines: Option<i32>,
-    ) -> Result<DiffResult, String> {
-        let context = context_lines.unwrap_or(3);
-
-        let mut args: Vec<String> = if let Some(ref target) = self.diff_target {
-            vec![
-                "diff".into(),
-                target.clone(),
-                "--no-color".into(),
-                "--no-ext-diff".into(),
-            ]
-        } else {
-            match diff_type {
-                DiffType::Staged => vec![
-                    "diff".into(),
-                    "--cached".into(),
-                    "--no-color".into(),
-                    "--no-ext-diff".into(),
-                ],
-                DiffType::Unstaged => {
-                    vec!["diff".into(), "--no-color".into(), "--no-ext-diff".into()]
-                }
-                DiffType::All => vec![
-                    "diff".into(),
-                    "HEAD".into(),
-                    "--no-color".into(),
-                    "--no-ext-diff".into(),
-                ],
-            }
-        };
-
-        if context >= 0 {
-            args.push(format!("-U{}", context));
-        }
-
-        let output = run_git_command(&args)?;
-        let mut files = parse_diff(&output);
-
-        // Get untracked files and add them to the diff
-        if diff_type == DiffType::Unstaged || diff_type == DiffType::All {
-            if let Ok(untracked) = self.get_untracked_files() {
-                for filepath in untracked {
-                    if let Ok(file_diff) = get_untracked_file_diff(&filepath, context) {
-                        files.push(file_diff);
-                    }
-                }
-            }
-        }
-
-        Ok(DiffResult {
-            files,
-            diff_type,
-        })
-    }
-
-    pub fn get_status(&self) -> Result<Vec<String>, String> {
-        let output = run_git_command(&["status", "--porcelain"])?;
-        let files: Vec<String> = output
-            .trim()
-            .lines()
-            .filter(|line| line.len() > 3)
-            .map(|line| line[3..].trim().to_string())
-            .collect();
-        Ok(files)
-    }
-
     pub fn get_file_content(&self, file_path: &str) -> Result<String, String> {
         // First try to get from HEAD
         let head_path = format!("HEAD:{}", file_path);
-        match run_git_command(&["show", &head_path]) {
+        match run_git_command(["show", &head_path]) {
             Ok(content) => Ok(content),
             Err(_) => {
                 // Fallback: read from filesystem
@@ -144,7 +75,7 @@ impl Service {
     }
 
     fn get_untracked_files(&self) -> Result<Vec<String>, String> {
-        let output = run_git_command(&["ls-files", "--others", "--exclude-standard"])?;
+        let output = run_git_command(["ls-files", "--others", "--exclude-standard"])?;
         if output.is_empty() {
             return Ok(Vec::new());
         }
@@ -174,14 +105,8 @@ impl Service {
                     "--name-status".into(),
                     "--cached".into(),
                 ],
-                DiffType::Unstaged => {
-                    vec!["diff".into(), "--name-status".into()]
-                }
-                DiffType::All => vec![
-                    "diff".into(),
-                    "--name-status".into(),
-                    "HEAD".into(),
-                ],
+                DiffType::Unstaged => vec!["diff".into(), "--name-status".into()],
+                DiffType::All => vec!["diff".into(), "--name-status".into(), "HEAD".into()],
             }
         };
 
@@ -209,7 +134,7 @@ impl Service {
             .as_deref()
             .unwrap_or("HEAD");
         let spec = format!("{}:{}", ref_prefix, path);
-        run_git_command(&["show", &spec])
+        run_git_command(["show", &spec])
     }
 
     /// Perform diff using difftastic for all changed files.
@@ -218,7 +143,15 @@ impl Service {
         let mut files = Vec::new();
 
         for (status_code, file_path) in &entries {
-            let file_diff = self.difftastic_file_diff(status_code, file_path)?;
+            let file_diff = match self.difftastic_file_diff(status_code, file_path) {
+                Ok(file_diff) => file_diff,
+                Err(e) => {
+                    let message = format!("failed to diff {} (status {}): {}", file_path, status_code, e);
+                    error!(error = %message, "Falling back to file-level error diff");
+                    println!("ERROR: {}", message);
+                    build_error_file_diff(file_path, status_code, &message)
+                }
+            };
             files.push(file_diff);
         }
 
@@ -226,7 +159,15 @@ impl Service {
         if diff_type == DiffType::Unstaged || diff_type == DiffType::All {
             let untracked = self.get_untracked_files()?;
             for filepath in untracked {
-                let file_diff = self.difftastic_new_file(&filepath)?;
+                let file_diff = match self.difftastic_new_file(&filepath) {
+                    Ok(file_diff) => file_diff,
+                    Err(e) => {
+                        let message = format!("failed to diff untracked file {}: {}", filepath, e);
+                        error!(error = %message, "Falling back to file-level error diff");
+                        println!("ERROR: {}", message);
+                        build_error_file_diff(&filepath, "A", &message)
+                    }
+                };
                 files.push(file_diff);
             }
         }
@@ -236,7 +177,7 @@ impl Service {
 
     /// Run difftastic on a single changed file.
     fn difftastic_file_diff(&self, status_code: &str, file_path: &str) -> Result<FileDiff, String> {
-        let tmp_dir = std::env::temp_dir().join("vibediff");
+        let tmp_dir = std::env::temp_dir().join("vibedifftastic");
         std::fs::create_dir_all(&tmp_dir)
             .map_err(|e| format!("failed to create temp dir: {}", e))?;
 
@@ -298,7 +239,7 @@ impl Service {
     /// Run difftastic for a deleted file.
     fn difftastic_deleted_file(&self, file_path: &str) -> Result<FileDiff, String> {
         let old_content = self.get_old_file_content(file_path)?;
-        let tmp_dir = std::env::temp_dir().join("vibediff");
+        let tmp_dir = std::env::temp_dir().join("vibedifftastic");
         std::fs::create_dir_all(&tmp_dir)
             .map_err(|e| format!("failed to create temp dir: {}", e))?;
 
@@ -326,7 +267,7 @@ impl Service {
 }
 
 fn sanitize_filename(path: &str) -> String {
-    path.replace('/', "_").replace('\\', "_")
+    path.replace(['/', '\\'], "_")
 }
 
 fn run_git_command<I, S>(args: I) -> Result<String, String>
@@ -347,11 +288,25 @@ where
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
-fn parse_diff(diff_output: &str) -> Vec<FileDiff> {
-    if diff_output.is_empty() {
-        return Vec::new();
+fn build_error_file_diff(path: &str, status_code: &str, message: &str) -> FileDiff {
+    FileDiff {
+        path: path.to_string(),
+        old_path: None,
+        status: file_status_from_code(status_code),
+        additions: 0,
+        deletions: 0,
+        is_binary: false,
+        error: Some(message.to_string()),
+        chunks: Vec::new(),
     }
-    DiffParser::new(diff_output).parse()
+}
+
+fn file_status_from_code(status_code: &str) -> FileStatus {
+    match status_code {
+        "A" | "??" => FileStatus::Added,
+        "D" => FileStatus::Deleted,
+        _ => FileStatus::Modified,
+    }
 }
 
 fn get_untracked_file_diff(filepath: &str, _context_lines: i32) -> Result<FileDiff, String> {
@@ -382,6 +337,7 @@ fn get_untracked_file_diff(filepath: &str, _context_lines: i32) -> Result<FileDi
         additions: num_lines,
         deletions: 0,
         is_binary: false,
+        error: None,
         chunks: vec![DiffChunk {
             header: format!("@@ -0,0 +1,{} @@", num_lines),
             lines: diff_lines,

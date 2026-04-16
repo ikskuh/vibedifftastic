@@ -6,8 +6,10 @@ use serde::Deserialize;
 /// Represents a single file result from difftastic's JSON output.
 #[derive(Debug, Clone, Deserialize)]
 pub struct DifftasticFile {
-    pub language: String,
-    pub path: String,
+    #[serde(rename = "language")]
+    pub _language: String,
+    #[serde(rename = "path")]
+    pub _path: String,
     pub status: String,
     #[serde(default)]
     pub aligned_lines: Vec<(Option<u32>, Option<u32>)>,
@@ -34,8 +36,10 @@ pub struct DifftasticSide {
 pub struct DifftasticChange {
     pub start: u32,
     pub end: u32,
-    pub content: String,
-    pub highlight: String,
+    #[serde(rename = "content")]
+    pub _content: String,
+    #[serde(rename = "highlight")]
+    pub _highlight: String,
 }
 
 /// Run difftastic on two files and return parsed JSON output.
@@ -55,16 +59,32 @@ pub fn run_difft(old_path: &Path, new_path: &Path) -> Result<DifftasticFile, Str
     // difft exits 0 for no changes, 1 for changes found — both are fine
     if !output.status.success() && output.status.code() != Some(1) {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("difft failed: {}", stderr));
+        return Err(format!(
+            "difft failed for {} -> {}: {}",
+            old_path.display(),
+            new_path.display(),
+            stderr
+        ));
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     if stdout.trim().is_empty() {
-        return Err("difft produced no output".to_string());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "difft produced no output for {} -> {}. stderr: {}",
+            old_path.display(),
+            new_path.display(),
+            stderr.trim()
+        ));
     }
 
     serde_json::from_str::<DifftasticFile>(stdout.trim())
-        .map_err(|e| format!("failed to parse difft JSON: {}", e))
+        .map_err(|e| format!(
+            "failed to parse difft JSON for {} -> {}: {}",
+            old_path.display(),
+            new_path.display(),
+            e
+        ))
 }
 
 /// Check if the `difft` binary is available on PATH.

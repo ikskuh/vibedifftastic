@@ -6,6 +6,7 @@ use axum::response::IntoResponse;
 use axum::Json;
 use serde::Deserialize;
 use tokio::sync::broadcast;
+use tracing::error;
 
 use crate::git::{self, DiffType};
 use crate::review::{Comment, Store as ReviewStore};
@@ -35,6 +36,16 @@ pub struct FileContentQuery {
     pub path: String,
 }
 
+fn internal_server_error(message: &str, error_message: &str) -> axum::response::Response {
+    error!(error = error_message, "{}", message);
+    println!("ERROR: {}\n{}", message, error_message);
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        format!("{}\n\n{}", message, error_message),
+    )
+        .into_response()
+}
+
 pub async fn get_diff(
     State(state): State<AppState>,
     Query(query): Query<DiffQuery>,
@@ -52,7 +63,10 @@ pub async fn get_diff(
             });
             Json(result).into_response()
         }
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => internal_server_error(
+            &format!("Failed to load diff for type {:?}", diff_type),
+            &e,
+        ),
     }
 }
 
@@ -86,7 +100,14 @@ pub async fn get_file_diff_or_full(
 
     match result {
         Ok(diff) => Json(serde_json::to_value(diff).unwrap()).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => internal_server_error(
+            &format!(
+                "Failed to load {}diff for file {}",
+                if full { "full " } else { "" },
+                filename
+            ),
+            &e,
+        ),
     }
 }
 
@@ -144,10 +165,9 @@ pub async fn get_file_content(
             content,
         )
             .into_response(),
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Failed to read file: {}", e),
-        )
-            .into_response(),
+        Err(e) => internal_server_error(
+            &format!("Failed to read file content for {}", query.path),
+            &e,
+        ),
     }
 }

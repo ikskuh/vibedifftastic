@@ -109,6 +109,7 @@ export default function FileList({ files, selectedFile, onSelectFile, displayMod
           >
             <span className="flex-1 min-w-0">{node.name}</span>
             <div className="flex items-center gap-1 text-xs flex-shrink-0">
+              {node.file.error && <span className="text-[#d73a49] dark:text-[#f85149]">!</span>}
               <span className="text-[#28a745] dark:text-[#2ea043]">+{node.file.additions}</span>
               <span className="text-[#d73a49] dark:text-[#f85149]">-{node.file.deletions}</span>
             </div>
@@ -163,6 +164,7 @@ export default function FileList({ files, selectedFile, onSelectFile, displayMod
         >
           <span className="flex-1 min-w-0">{file.path}</span>
           <div className="flex items-center gap-1 text-xs flex-shrink-0">
+            {file.error && <span className="text-[#d73a49] dark:text-[#f85149]">!</span>}
             <span className="text-[#28a745] dark:text-[#2ea043]">+{file.additions}</span>
             <span className="text-[#d73a49] dark:text-[#f85149]">-{file.deletions}</span>
           </div>

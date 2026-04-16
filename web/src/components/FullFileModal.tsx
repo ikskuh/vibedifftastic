@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import type { FileDiff, Comment } from '../types/diff'
 import FileDiffComponent from './FileDiff'
 import CommentDialog from './CommentDialog'
+import { logRequestError, readErrorResponse } from '../utils/api'
 
 interface FullFileModalProps {
   isOpen: boolean
@@ -24,16 +25,33 @@ export default function FullFileModal({ isOpen, filePath, onClose, viewMode, get
   const fetchFileContent = useCallback(async (): Promise<void> => {
     setLoading(true)
     setError(null)
+    const url = `/api/diff/${encodeURIComponent(filePath)}/full`
+
     try {
       // Fetch the file diff with full context
-      const response = await fetch(`/api/diff/${encodeURIComponent(filePath)}/full`)
+      const response = await fetch(url)
       if (!response.ok) {
-        throw new Error('Failed to fetch full file diff')
+        const errorMessage = await readErrorResponse(response, 'Failed to fetch full file diff')
+        logRequestError('full file diff request failed', {
+          url,
+          filePath,
+          status: response.status,
+          statusText: response.statusText,
+          error: errorMessage
+        })
+        throw new Error(errorMessage)
       }
       const data = await response.json() as FileDiff
       setFileData(data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error')
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error'
+      logRequestError('full file diff request threw', {
+        url,
+        filePath,
+        error: errorMessage,
+        cause: err
+      })
+      setError(errorMessage)
     } finally {
       setLoading(false)
     }
@@ -98,7 +116,7 @@ export default function FullFileModal({ isOpen, filePath, onClose, viewMode, get
             if (error) {
               return (
                 <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                  <p className="text-red-600 dark:text-red-400">Error: {error}</p>
+                  <p className="text-red-600 dark:text-red-400 whitespace-pre overflow-x-auto">Error: {error}</p>
                 </div>
               )
             }

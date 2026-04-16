@@ -16,7 +16,7 @@ pub fn translate_difftastic_file(
     old_path: Option<&str>,
     status_override: Option<FileStatus>,
 ) -> FileDiff {
-    let status = status_override.unwrap_or_else(|| match dft.status.as_str() {
+    let status = status_override.unwrap_or(match dft.status.as_str() {
         "created" => FileStatus::Added,
         "deleted" => FileStatus::Deleted,
         _ => FileStatus::Modified,
@@ -30,6 +30,7 @@ pub fn translate_difftastic_file(
             additions: 0,
             deletions: 0,
             is_binary: false,
+            error: None,
             chunks: Vec::new(),
         };
     }
@@ -57,8 +58,8 @@ pub fn translate_difftastic_file(
     let mut all_lines: Vec<(DiffLine, bool)> = Vec::new(); // (line, is_changed)
 
     for &(lhs_opt, rhs_opt) in &dft.aligned_lines {
-        let lhs_changed = lhs_opt.map_or(false, |n| changed_lhs.contains(&n));
-        let rhs_changed = rhs_opt.map_or(false, |n| changed_rhs.contains(&n));
+        let lhs_changed = lhs_opt.is_some_and(|n| changed_lhs.contains(&n));
+        let rhs_changed = rhs_opt.is_some_and(|n| changed_rhs.contains(&n));
         let is_changed = lhs_changed || rhs_changed || lhs_opt.is_none() || rhs_opt.is_none();
 
         let diff_line = match (lhs_opt, rhs_opt) {
@@ -160,6 +161,7 @@ pub fn translate_difftastic_file(
         additions,
         deletions,
         is_binary: false,
+        error: None,
         chunks,
     }
 }

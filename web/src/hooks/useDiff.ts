@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { DiffResult, DiffType } from '../types/diff'
+import { logRequestError, readErrorResponse } from '../utils/api'
 
 interface UseDiffReturn {
   data: DiffResult | null
@@ -15,19 +16,36 @@ export function useDiff(type: DiffType = 'all'): UseDiffReturn {
 
   // Shared fetch logic with optional loading state
   const fetchDiff = useCallback(async (showLoading = true): Promise<void> => {
+    const url = `/api/diff?type=${type}`
+
     try {
       if (showLoading) {
         setLoading(true)
       }
-      const response = await fetch(`/api/diff?type=${type}`)
+      const response = await fetch(url)
       if (!response.ok) {
-        throw new Error('Failed to fetch diff')
+        const errorMessage = await readErrorResponse(response, 'Failed to fetch diff')
+        logRequestError('diff request failed', {
+          url,
+          diffType: type,
+          status: response.status,
+          statusText: response.statusText,
+          error: errorMessage
+        })
+        throw new Error(errorMessage)
       }
       const result = await response.json() as DiffResult
       setData(result)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error')
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error'
+      logRequestError('diff request threw', {
+        url,
+        diffType: type,
+        error: errorMessage,
+        cause: err
+      })
+      setError(errorMessage)
     } finally {
       if (showLoading) {
         setLoading(false)

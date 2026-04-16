@@ -160,7 +160,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
     return (
       <div className={`flex justify-center items-center h-screen ${className}`}>
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-          <p className="text-red-600 dark:text-red-400">Error: {error}</p>
+          <p className="text-red-600 dark:text-red-400 whitespace-pre overflow-x-auto">Error: {error}</p>
         </div>
       </div>
     )
@@ -173,7 +173,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
         <div className="max-w-[1280px] mx-auto px-4 py-4">
           <div className="flex items-center justify-between flex-nowrap">
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-semibold">VibeDiff</h1>
+              <h1 className="text-xl font-semibold">vibedifftastic</h1>
               {isRefreshing && (
                 <span className="text-sm text-gray-400 animate-pulse">Updating...</span>
               )}

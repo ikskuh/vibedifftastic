@@ -1,7 +1,16 @@
 [package]
-name = "vibediff"
+name = "vibedifftastic"
 version = "0.1.0"
 edition = "2021"
+default-run = "vibedifftastic"
+
+[[bin]]
+name = "vibedifftastic"
+path = "src/main.rs"
+
+[[bin]]
+name = "vibediff"
+path = "src/main.rs"
 
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }

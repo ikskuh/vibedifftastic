@@ -3,6 +3,7 @@ mod handlers;
 mod review;
 mod watcher;
 
+use std::io::ErrorKind;
 use std::sync::Arc;
 
 use axum::http::{header, StatusCode, Uri};
@@ -11,6 +12,7 @@ use axum::routing::{delete, get, post};
 use axum::Router;
 use clap::Parser;
 use rust_embed::Embed;
+use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::sync::broadcast;
 
@@ -25,7 +27,7 @@ use handlers::AppState;
 struct WebAssets;
 
 #[derive(Parser)]
-#[command(name = "vibediff", version)]
+#[command(name = "vibedifftastic", version)]
 struct Cli {
     /// Host to bind the server to
     #[arg(long, default_value = "localhost")]
@@ -81,7 +83,6 @@ async fn main() {
 
     // Configure logging
     if cli.debug {
-        std::env::set_var("VIBEDIFF_DEBUG", "true");
         tracing_subscriber::fmt()
             .with_env_filter(tracing_subscriber::EnvFilter::new("debug"))
             .with_writer(std::io::stderr)
@@ -131,16 +132,21 @@ async fn main() {
         .fallback(static_handler)
         .with_state(app_state);
 
-    let addr = format!("{}:{}", cli.host, cli.port);
-    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
+    let (listener, listen_addr) = match bind_listener(&cli.host, cli.port).await {
+        Ok(result) => result,
+        Err(error) => {
+            eprintln!("Error: {}", error);
+            std::process::exit(1);
+        }
+    };
 
-    eprintln!("Starting VibeDiff server on http://{}", addr);
+    eprintln!("Starting vibedifftastic server on http://{}", listen_addr);
 
     // Open browser if enabled
     let should_open =
-        !cli.no_open && std::env::var("VIBEDIFF_NO_OPEN").unwrap_or_default().is_empty();
+        !cli.no_open && std::env::var("VIBEDIFFTASTIC_NO_OPEN").unwrap_or_default().is_empty();
     if should_open {
-        let url = format!("http://{}", addr);
+        let url = format!("http://{}", listen_addr);
         tokio::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
             if let Err(e) = open_browser(&url) {
@@ -151,10 +157,65 @@ async fn main() {
         });
     }
 
-    axum::serve(listener, app)
+    if let Err(error) = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal(git_watcher))
         .await
-        .unwrap();
+    {
+        eprintln!("Server error: {}", error);
+        std::process::exit(1);
+    }
+}
+
+async fn bind_listener(host: &str, port: u16) -> Result<(TcpListener, String), String> {
+    if host.eq_ignore_ascii_case("localhost") {
+        return bind_localhost_listener(port).await;
+    }
+
+    let addr = format!("{}:{}", host, port);
+    let listener = TcpListener::bind(&addr)
+        .await
+        .map_err(|error| format!("failed to bind {}: {}", addr, error))?;
+    let listen_addr = listener
+        .local_addr()
+        .map_err(|error| format!("failed to read listener address for {}: {}", addr, error))?
+        .to_string();
+
+    Ok((listener, listen_addr))
+}
+
+async fn bind_localhost_listener(port: u16) -> Result<(TcpListener, String), String> {
+    let addr = format!("127.0.0.1:{}", port);
+    let listener = TcpListener::bind(&addr)
+        .await
+        .map_err(|error| format_localhost_bind_error(port, error))?;
+    let listen_addr = listener
+        .local_addr()
+        .map_err(|error| format!("failed to read listener address for localhost:{}: {}", port, error))?
+        .to_string();
+
+    if port != 0 {
+        match TcpListener::bind(format!("[::1]:{}", port)).await {
+            Ok(probe) => drop(probe),
+            Err(error) if error.kind() == ErrorKind::AddrNotAvailable => {}
+            Err(error) => {
+                drop(listener);
+                return Err(format_localhost_bind_error(port, error));
+            }
+        }
+    }
+
+    Ok((listener, listen_addr))
+}
+
+fn format_localhost_bind_error(port: u16, error: std::io::Error) -> String {
+    if error.kind() == ErrorKind::AddrInUse {
+        return format!(
+            "failed to bind localhost:{}: port already in use on loopback ({})",
+            port, error
+        );
+    }
+
+    format!("failed to bind localhost:{}: {}", port, error)
 }
 
 async fn shutdown_signal(git_watcher: watcher::GitWatcher) {
@@ -172,12 +233,36 @@ async fn shutdown_signal(git_watcher: watcher::GitWatcher) {
             .await;
     };
 
+    #[cfg(unix)]
+    let hangup = async {
+        signal::unix::signal(signal::unix::SignalKind::hangup())
+            .expect("failed to install signal handler")
+            .recv()
+            .await;
+    };
+
+    #[cfg(unix)]
+    let quit = async {
+        signal::unix::signal(signal::unix::SignalKind::quit())
+            .expect("failed to install signal handler")
+            .recv()
+            .await;
+    };
+
     #[cfg(not(unix))]
     let terminate = std::future::pending::<()>();
+
+    #[cfg(not(unix))]
+    let hangup = std::future::pending::<()>();
+
+    #[cfg(not(unix))]
+    let quit = std::future::pending::<()>();
 
     tokio::select! {
         _ = ctrl_c => {},
         _ = terminate => {},
+        _ = hangup => {},
+        _ = quit => {},
     }
 
     eprintln!("\nShutting down server...");
@@ -208,5 +293,34 @@ async fn static_handler(uri: Uri) -> impl IntoResponse {
         )
             .into_response(),
         None => (StatusCode::NOT_FOUND, "Application not found").into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn localhost_bind_fails_when_ipv4_loopback_port_is_in_use() {
+        let occupied = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = occupied.local_addr().unwrap().port();
+
+        let error = bind_listener("localhost", port).await.unwrap_err();
+
+        assert!(error.contains("localhost"));
+        assert!(error.contains("already in use"));
+    }
+
+    #[tokio::test]
+    async fn localhost_bind_fails_when_ipv6_loopback_port_is_in_use() {
+        let Ok(occupied) = std::net::TcpListener::bind("[::1]:0") else {
+            return;
+        };
+        let port = occupied.local_addr().unwrap().port();
+
+        let error = bind_listener("localhost", port).await.unwrap_err();
+
+        assert!(error.contains("localhost"));
+        assert!(error.contains("already in use"));
     }
 }

@@ -1,7 +1,7 @@
 version: 2
 updates:
-  # Go modules
-  - package-ecosystem: "gomod"
+  # Rust crates
+  - package-ecosystem: "cargo"
     directory: "/"
     schedule:
       interval: "weekly"
@@ -9,7 +9,7 @@ updates:
       prefix: "📦"
     labels:
       - "dependencies"
-      - "go"
+      - "rust"
 
   # npm dependencies
   - package-ecosystem: "npm"
