@@ -24,6 +24,25 @@ impl DiffType {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum FileStatus {
+    Added,
+    Modified,
+    Deleted,
+    Renamed,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum LineType {
+    Context,
+    Added,
+    Deleted,
+    Modified,
+}
+
+/// A single file's diff result.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileDiff {
@@ -34,47 +53,45 @@ pub struct FileDiff {
     pub additions: i32,
     pub deletions: i32,
     pub is_binary: bool,
-    pub hunks: Vec<Hunk>,
+    pub chunks: Vec<DiffChunk>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "lowercase")]
-pub enum FileStatus {
-    Added,
-    Modified,
-    Deleted,
-    Renamed,
-}
-
+/// A group of related diff lines (replaces Hunk).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Hunk {
-    pub old_start: i32,
-    pub old_lines: i32,
-    pub new_start: i32,
-    pub new_lines: i32,
+pub struct DiffChunk {
     pub header: String,
-    pub lines: Vec<Line>,
+    pub lines: Vec<DiffLine>,
 }
 
+/// A two-sided diff line with optional intra-line change spans.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Line {
+pub struct DiffLine {
     #[serde(rename = "type")]
     pub line_type: LineType,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub old_number: Option<i32>,
+    pub lhs: Option<LineSide>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub new_number: Option<i32>,
-    pub content: String,
+    pub rhs: Option<LineSide>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "lowercase")]
-pub enum LineType {
-    Context,
-    Added,
-    Deleted,
+/// One side (old or new) of a diff line.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LineSide {
+    pub line_number: i32,
+    pub content: String,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub changes: Vec<ChangeSpan>,
+}
+
+/// An intra-line change span marking a range of characters that differ.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeSpan {
+    pub start: u32,
+    pub end: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

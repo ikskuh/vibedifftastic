@@ -90,6 +90,22 @@ code[class*="language-"] {
   color: #f85149 !important;
 }
 
+.line-num-modified-old {
+  color: rgba(248, 81, 73, 0.95) !important;
+}
+
+.dark .line-num-modified-old {
+  color: #f85149 !important;
+}
+
+.line-num-modified-new {
+  color: rgba(46, 160, 67, 1) !important;
+}
+
+.dark .line-num-modified-new {
+  color: #3fb950 !important;
+}
+
 /* Diff line backgrounds */
 .line-addition {
   background-color: #e6ffed;
@@ -124,6 +140,43 @@ code[class*="language-"] {
   background-color: #3d1e20;
 }
 
+.line-code-modified {
+  background-color: transparent;
+}
+
+.line-empty-side {
+  background-color: rgba(107, 114, 128, 0.06);
+}
+
+.dark .line-empty-side {
+  background-color: rgba(107, 114, 128, 0.12);
+}
+
+mark.line-change-addition,
+mark.line-change-deletion {
+  display: inline;
+  color: inherit;
+  padding: 4px 0;
+  margin: -4px 0;
+  border-radius: 2px;
+}
+
+mark.line-change-addition {
+  background-color: rgba(46, 160, 67, 0.22);
+}
+
+mark.line-change-deletion {
+  background-color: rgba(248, 81, 73, 0.22);
+}
+
+.dark mark.line-change-addition {
+  background-color: rgba(46, 160, 67, 0.32);
+}
+
+.dark mark.line-change-deletion {
+  background-color: rgba(248, 81, 73, 0.32);
+}
+
 /* Diff prefix indicators */
 .line-code[data-prefix]:before {
   content: attr(data-prefix);
@@ -155,6 +208,14 @@ code[class*="language-"] {
   padding-left: 20px !important;
   background: none;
   white-space: pre !important;
+}
+
+.split-diff-table .line-code[data-prefix]:before {
+  content: none;
+}
+
+.split-diff-table .line-code code[class*="language-"] {
+  padding-left: 8px !important;
 }
 
 /* Preserve whitespace in all Prism elements */
@@ -197,6 +258,14 @@ code[class*="language-"] {
   background-color: rgba(255, 255, 255, 0.03);
 }
 
+.diff-line:hover td.line-code.line-code-modified {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+.dark .diff-line:hover td.line-code.line-code-modified {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
 /* Line number hover */
 .diff-line:hover td.line-num {
   color: rgba(27,31,35,.6);
@@ -221,6 +290,15 @@ code[class*="language-"] {
 /* Code columns */
 .split-diff-table td.line-code {
   width: 50%;
+}
+
+.split-diff-table td.line-code.line-code-modified {
+  background-color: transparent;
+}
+
+.split-diff-table td.line-code.line-code-addition,
+.split-diff-table td.line-code.line-code-deletion {
+  background-clip: padding-box;
 }
 
 /* Range selection highlight */

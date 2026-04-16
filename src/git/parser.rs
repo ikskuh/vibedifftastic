@@ -53,7 +53,7 @@ impl DiffParser {
             additions: 0,
             deletions: 0,
             is_binary: false,
-            hunks: Vec::new(),
+            chunks: Vec::new(),
         };
 
         self.current += 1;
@@ -73,8 +73,8 @@ impl DiffParser {
             } else if line.starts_with("Binary files") {
                 file.is_binary = true;
             } else if line.starts_with("@@") {
-                if let Some(hunk) = self.parse_hunk() {
-                    file.hunks.push(hunk);
+                if let Some(chunk) = self.parse_chunk() {
+                    file.chunks.push(chunk);
                     continue;
                 }
             }
@@ -82,8 +82,8 @@ impl DiffParser {
         }
 
         // Count additions and deletions
-        for hunk in &file.hunks {
-            for line in &hunk.lines {
+        for chunk in &file.chunks {
+            for line in &chunk.lines {
                 match line.line_type {
                     LineType::Added => file.additions += 1,
                     LineType::Deleted => file.deletions += 1,
@@ -95,35 +95,23 @@ impl DiffParser {
         Some(file)
     }
 
-    fn parse_hunk(&mut self) -> Option<Hunk> {
+    fn parse_chunk(&mut self) -> Option<DiffChunk> {
         let header = self.lines[self.current].clone();
         let re = Regex::new(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)").unwrap();
         let caps = re.captures(&header)?;
 
         let old_start: i32 = caps.get(1)?.as_str().parse().ok()?;
-        let old_lines: i32 = caps
-            .get(2)
-            .and_then(|m| m.as_str().parse().ok())
-            .unwrap_or(1);
         let new_start: i32 = caps.get(3)?.as_str().parse().ok()?;
-        let new_lines: i32 = caps
-            .get(4)
-            .and_then(|m| m.as_str().parse().ok())
-            .unwrap_or(1);
 
-        let mut hunk = Hunk {
-            old_start,
-            old_lines,
-            new_start,
-            new_lines,
+        let mut chunk = DiffChunk {
             header,
             lines: Vec::new(),
         };
 
         self.current += 1;
 
-        let mut old_line = hunk.old_start;
-        let mut new_line = hunk.new_start;
+        let mut old_line = old_start;
+        let mut new_line = new_start;
 
         while self.current < self.lines.len() {
             let line = &self.lines[self.current];
@@ -146,29 +134,42 @@ impl DiffParser {
 
             match first_char {
                 b'+' => {
-                    hunk.lines.push(Line {
+                    chunk.lines.push(DiffLine {
                         line_type: LineType::Added,
-                        old_number: None,
-                        new_number: Some(new_line),
-                        content: content.to_string(),
+                        lhs: None,
+                        rhs: Some(LineSide {
+                            line_number: new_line,
+                            content: content.to_string(),
+                            changes: Vec::new(),
+                        }),
                     });
                     new_line += 1;
                 }
                 b'-' => {
-                    hunk.lines.push(Line {
+                    chunk.lines.push(DiffLine {
                         line_type: LineType::Deleted,
-                        old_number: Some(old_line),
-                        new_number: None,
-                        content: content.to_string(),
+                        lhs: Some(LineSide {
+                            line_number: old_line,
+                            content: content.to_string(),
+                            changes: Vec::new(),
+                        }),
+                        rhs: None,
                     });
                     old_line += 1;
                 }
                 b' ' => {
-                    hunk.lines.push(Line {
+                    chunk.lines.push(DiffLine {
                         line_type: LineType::Context,
-                        old_number: Some(old_line),
-                        new_number: Some(new_line),
-                        content: content.to_string(),
+                        lhs: Some(LineSide {
+                            line_number: old_line,
+                            content: content.to_string(),
+                            changes: Vec::new(),
+                        }),
+                        rhs: Some(LineSide {
+                            line_number: new_line,
+                            content: content.to_string(),
+                            changes: Vec::new(),
+                        }),
                     });
                     old_line += 1;
                     new_line += 1;
@@ -186,6 +187,6 @@ impl DiffParser {
             self.current += 1;
         }
 
-        Some(hunk)
+        Some(chunk)
     }
 }

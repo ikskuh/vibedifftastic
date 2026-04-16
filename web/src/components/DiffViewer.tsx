@@ -17,7 +17,7 @@ interface DiffViewerProps {
 
 export default function DiffViewer({ className = '' }: DiffViewerProps): React.ReactElement {
   const [diffType, setDiffType] = useState<DiffType>('all')
-  const [viewMode, setViewMode] = useState<ViewMode>('unified')
+  const [viewMode, setViewMode] = useState<ViewMode>('split')
   const [selectedFile, setSelectedFile] = useState<FileDiffType | null>(null)
   const [displayMode, setDisplayMode] = useState<'single' | 'all'>('single')
   const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set())
@@ -44,7 +44,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
   // Load preferences from localStorage
   useEffect(() => {
     const savedViewMode = localStorage.getItem('viewMode') as ViewMode | null
-    if (savedViewMode !== null) setViewMode(savedViewMode)
+    if (savedViewMode !== null) setViewMode(savedViewMode === 'unified' ? 'split' : savedViewMode)
 
     const savedDisplayMode = localStorage.getItem('displayMode') as 'single' | 'all' | null
     if (savedDisplayMode !== null) setDisplayMode(savedDisplayMode)
@@ -200,16 +200,16 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
             {/* View Mode Toggle */}
             <div className="flex">
               <button
-                onClick={() => { setViewMode('unified'); }}
-                className={getButtonClassName(viewMode === 'unified', 'left')}
+                onClick={() => { setViewMode('split'); }}
+                className={getButtonClassName(false, 'left')}
               >
-                Unified
+                Patch
               </button>
               <button
                 onClick={() => { setViewMode('split'); }}
-                className={getButtonClassName(viewMode === 'split', 'right')}
+                className={getButtonClassName(true, 'right')}
               >
-                Split
+                Structural
               </button>
             </div>
 

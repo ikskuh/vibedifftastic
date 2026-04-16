@@ -97,6 +97,12 @@ async fn main() {
 
     let mut git_service = git::Service::new();
     git_service.set_diff_target(cli.target);
+    if !git::difftastic::is_difft_available() {
+        eprintln!("Error: `difft` must be installed and on PATH");
+        eprintln!("Install it from: https://github.com/Wilfred/difftastic");
+        std::process::exit(1);
+    }
+    eprintln!("Using difftastic for structural diffs");
     let git_service = Arc::new(git_service);
 
     // Create broadcast channel for WebSocket change notifications

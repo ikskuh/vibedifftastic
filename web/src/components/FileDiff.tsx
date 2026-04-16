@@ -1,14 +1,9 @@
 import React, { useMemo, useCallback } from 'react'
 import type { FileDiff as FileDiffType, ViewMode, DiffLine as DiffLineType, Comment } from '../types/diff'
-import DiffLine from './DiffLine'
+import { DiffLineSplitSide } from './DiffLine'
 import CommentDisplay from './CommentDisplay'
 import { useRangeSelection } from '../hooks/useRangeSelection'
-
-interface SplitViewLineResult {
-  line: React.ReactNode
-  comments: Comment[]
-  lineNumber: number
-}
+import { getLanguageFromFilename } from '../utils/prism'
 
 interface FileDiffProps {
   file: FileDiffType
@@ -24,9 +19,19 @@ interface FileDiffProps {
   wrapLines?: boolean
 }
 
+/** Compute a unique line key for selection/comments.
+ *  Deleted lines use negative old line number, others use rhs line number. */
+function lineKey(line: DiffLineType): number {
+  if (line.type === 'deleted') {
+    return -(line.lhs?.lineNumber ?? 0)
+  }
+  // For modified lines, use the rhs (new) line number
+  return line.rhs?.lineNumber ?? line.lhs?.lineNumber ?? 0
+}
+
 export default function FileDiff({
   file,
-  viewMode,
+  viewMode: _viewMode,
   collapsed,
   onToggleCollapse,
   onAddComment,
@@ -38,14 +43,9 @@ export default function FileDiff({
   wrapLines = false
 }: FileDiffProps): React.ReactElement {
   const lineOrder = useMemo(() =>
-    file.hunks.flatMap(hunk =>
-      hunk.lines.map(line => {
-        const isDel = line.type === 'delete' || line.type === 'deleted'
-        return isDel
-          ? -(line.oldLineNumber ?? line.oldNumber ?? 0)
-          : (line.newLineNumber ?? line.newNumber ?? 0)
-      })
-    ), [file.hunks])
+    (file.chunks ?? []).flatMap(chunk =>
+      chunk.lines.map(line => lineKey(line))
+    ), [file.chunks])
 
   const commentRangeLines = useMemo(() =>
     getCommentRangeLines ? getCommentRangeLines(file.path, lineOrder) : new Set<number>()
@@ -59,6 +59,12 @@ export default function FileDiff({
     lineOrder,
     onSelect: handleSelect
   })
+
+  const language = useMemo(() => getLanguageFromFilename(file.path), [file.path])
+
+  const statusLabel = file.status === 'renamed' && file.oldPath
+    ? `renamed from ${file.oldPath}`
+    : undefined
 
   return (
     <div id={`file-${file.path.replace(/\//g, '-')}`} className="border border-[#d1d5da] dark:border-[#30363d] rounded-md mb-4">
@@ -76,9 +82,9 @@ export default function FileDiff({
             <span className="text-sm font-semibold text-[#24292e] dark:text-[#c9d1d9] font-[-apple-system,BlinkMacSystemFont,'Segoe_UI',Helvetica,Arial,sans-serif]">
               {file.path}
             </span>
-            {file.isRenamed && file.oldPath && (
+            {statusLabel && (
               <span className="text-xs text-gray-500 dark:text-gray-400 block">
-                renamed from {file.oldPath}
+                {statusLabel}
               </span>
             )}
           </div>
@@ -104,222 +110,65 @@ export default function FileDiff({
       {/* Diff Content */}
       {!collapsed && (
         <div className="overflow-x-auto">
-          {viewMode === 'unified' ? (
-            <table className="diff-table w-full">
-              <tbody>
-                {file.hunks.map((hunk, hunkIndex) => (
-                  <React.Fragment key={hunkIndex}>
-                    {/* Hunk Header */}
-                    <tr>
-                      <td colSpan={3} className="px-[10px] py-1 text-xs font-mono text-left" style={{ backgroundColor: 'var(--color-hunk-bg)', color: 'var(--color-hunk-text)' }}>
-                        {hunk.header}
-                      </td>
-                    </tr>
+          <table className="split-diff-table w-full">
+            <tbody>
+              {file.chunks.map((chunk, chunkIndex) => (
+                <React.Fragment key={chunkIndex}>
+                  {/* Chunk Header */}
+                  <tr>
+                    <td colSpan={4} className="px-[10px] py-1 text-xs font-mono text-left" style={{ backgroundColor: 'var(--color-hunk-bg)', color: 'var(--color-hunk-text)' }}>
+                      {chunk.header}
+                    </td>
+                  </tr>
 
-                    {/* Diff Lines */}
-                    {hunk.lines.map((line, lineIndex) => {
-                      const lineNumber = (line.type === 'delete' || line.type === 'deleted')
-                        ? -(line.oldLineNumber ?? line.oldNumber ?? 0)
-                        : (line.newLineNumber ?? line.newNumber ?? 0)
-                      const comments = getCommentsForLine(file.path, lineNumber)
+                  {/* Split View Lines */}
+                  {chunk.lines.map((line, lineIndex) => {
+                    const key = lineKey(line)
+                    const comments = getCommentsForLine(file.path, key)
 
-                      return (
-                        <React.Fragment key={`${String(hunkIndex)}-${String(lineIndex)}`}>
-                          <DiffLine
+                    return (
+                      <React.Fragment key={`${String(chunkIndex)}-${String(lineIndex)}`}>
+                        <tr className="group">
+                          <DiffLineSplitSide
                             line={line}
-                            viewMode="unified"
-                            onMouseEnter={() => { handleDragEnter(lineNumber); }}
-                            onMouseLeave={() => { /* hover effect */ }}
-                            onDragStart={() => { handleDragStart(lineNumber); }}
-                            isInSelection={selectedLines.has(lineNumber)}
-                            isInCommentRange={commentRangeLines.has(lineNumber)}
-                            filename={file.path}
+                            side="lhs"
+                            language={language}
+                            onDragStart={() => { handleDragStart(key); }}
+                            isInSelection={selectedLines.has(key)}
+                            isInCommentRange={commentRangeLines.has(key)}
                             wrapLines={wrapLines}
+                            onMouseEnter={() => { handleDragEnter(key); }}
                           />
-                          {comments.length > 0 && (
-                            <tr>
-                              <td colSpan={3} className="p-0">
-                                <CommentDisplay
-                                  comments={comments}
-                                  onDelete={(id) => { void onDeleteComment(id); }}
-                                />
-                              </td>
-                            </tr>
-                          )}
-                        </React.Fragment>
-                      )
-                    })}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <table className="split-diff-table w-full">
-              <tbody>
-                {file.hunks.map((hunk, hunkIndex) => (
-                  <React.Fragment key={hunkIndex}>
-                    {/* Hunk Header */}
-                    <tr>
-                      <td colSpan={4} className="px-[10px] py-1 text-xs font-mono text-left" style={{ backgroundColor: 'var(--color-hunk-bg)', color: 'var(--color-hunk-text)' }}>
-                        {hunk.header}
-                      </td>
-                    </tr>
-
-                    {/* Split View Lines */}
-                    {renderSplitView(hunk.lines, (line, index) => {
-                      const lineNumber = (line.type === 'delete' || line.type === 'deleted')
-                        ? -(line.oldLineNumber ?? line.oldNumber ?? 0)
-                        : (line.newLineNumber ?? line.newNumber ?? 0)
-                      const comments = getCommentsForLine(file.path, lineNumber)
-
-                      return {
-                        line: (
-                          <DiffLine
-                            key={`${String(hunkIndex)}-${String(index)}`}
+                          <DiffLineSplitSide
                             line={line}
-                            viewMode="split"
-                            onMouseEnter={() => { handleDragEnter(lineNumber); }}
-                            onMouseLeave={() => { /* hover effect */ }}
-                            onDragStart={() => { handleDragStart(lineNumber); }}
-                            isInSelection={selectedLines.has(lineNumber)}
-                            isInCommentRange={commentRangeLines.has(lineNumber)}
-                            filename={file.path}
+                            side="rhs"
+                            language={language}
+                            onDragStart={() => { handleDragStart(key); }}
+                            isInSelection={selectedLines.has(key)}
+                            isInCommentRange={commentRangeLines.has(key)}
                             wrapLines={wrapLines}
+                            onMouseEnter={() => { handleDragEnter(key); }}
                           />
-                        ),
-                        comments,
-                        lineNumber
-                      }
-                    }, onDeleteComment)}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
-          )}
+                        </tr>
+                        {comments.length > 0 && (
+                          <tr>
+                            <td colSpan={4} className="p-0">
+                              <CommentDisplay
+                                comments={comments}
+                                onDelete={(id) => { void onDeleteComment(id); }}
+                              />
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    )
+                  })}
+                </React.Fragment>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
   )
-}
-
-function renderSplitView(lines: DiffLineType[], renderLine: (line: DiffLineType, index: number) => SplitViewLineResult, onDeleteComment: (id: string) => Promise<void>): React.ReactNode[] {
-  const rows: React.ReactNode[] = []
-  let i = 0
-
-  while (i < lines.length) {
-    const line = lines[i]
-
-    if (line.type === 'normal' || line.type === 'context') {
-      // Context line appears on both sides
-      const result = renderLine(line, i)
-      rows.push(
-        <tr key={i} className="group">
-          {result.line}
-          {result.line}
-        </tr>
-      )
-      // Add comment row if there are comments
-      if (result.comments.length > 0) {
-        rows.push(
-          <tr key={`${String(i)}-comment`}>
-            <td colSpan={4} className="p-0">
-              <CommentDisplay
-                comments={result.comments}
-                onDelete={(id) => { void onDeleteComment(id); }}
-              />
-            </td>
-          </tr>
-        )
-      }
-      i++
-    } else if (line.type === 'delete' || line.type === 'deleted') {
-      // Check if next line is an add (change)
-      const nextLine = i + 1 < lines.length ? lines[i + 1] : undefined
-      if (nextLine?.type === 'add' || nextLine?.type === 'added') {
-        // Changed line
-        const deleteResult = renderLine(line, i)
-        const addResult = renderLine(nextLine, i + 1)
-        rows.push(
-          <tr key={i} className="group">
-            {deleteResult.line}
-            {addResult.line}
-          </tr>
-        )
-        // Add comment rows for both sides if needed
-        if (deleteResult.comments.length > 0 || addResult.comments.length > 0) {
-          rows.push(
-            <tr key={`${String(i)}-comment`}>
-              <td colSpan={2} className="p-0">
-                {deleteResult.comments.length > 0 && (
-                  <CommentDisplay
-                    comments={deleteResult.comments}
-                    onDelete={(id) => { void onDeleteComment(id); }}
-                  />
-                )}
-              </td>
-              <td colSpan={2} className="p-0">
-                {addResult.comments.length > 0 && (
-                  <CommentDisplay
-                    comments={addResult.comments}
-                    onDelete={(id) => { void onDeleteComment(id); }}
-                  />
-                )}
-              </td>
-            </tr>
-          )
-        }
-        i += 2
-      } else {
-        // Deleted line only
-        const result = renderLine(line, i)
-        rows.push(
-          <tr key={i} className="group">
-            {result.line}
-            <td colSpan={2} className="bg-gray-50 dark:bg-gray-900/50"></td>
-          </tr>
-        )
-        // Add comment row if there are comments
-        if (result.comments.length > 0) {
-          rows.push(
-            <tr key={`${String(i)}-comment`}>
-              <td colSpan={2} className="p-0">
-                <CommentDisplay
-                  comments={result.comments}
-                  onDelete={(id) => { void onDeleteComment(id); }}
-                />
-              </td>
-              <td colSpan={2} className="bg-gray-50 dark:bg-gray-900/50"></td>
-            </tr>
-          )
-        }
-        i++
-      }
-    } else {
-      // Added line only (not part of a change)
-      const result = renderLine(line, i)
-      rows.push(
-        <tr key={i} className="group">
-          <td colSpan={2} className="bg-gray-50 dark:bg-gray-900/50"></td>
-          {result.line}
-        </tr>
-      )
-      // Add comment row if there are comments
-      if (result.comments.length > 0) {
-        rows.push(
-          <tr key={`${String(i)}-comment`}>
-            <td colSpan={2} className="bg-gray-50 dark:bg-gray-900/50"></td>
-            <td colSpan={2} className="p-0">
-              <CommentDisplay
-                comments={result.comments}
-                onDelete={(id) => { void onDeleteComment(id); }}
-              />
-            </td>
-          </tr>
-        )
-      }
-      i++
-    }
-  }
-
-  return rows
 }
