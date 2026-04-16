@@ -19,3 +19,8 @@ Thumbs.db
 
 # React build output
 web/dist/
+
+
+# Added by cargo
+
+/target
