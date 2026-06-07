@@ -215,7 +215,9 @@ mark.line-change-deletion {
 }
 
 .split-diff-table .line-code code[class*="language-"] {
-  padding-left: 8px !important;
+  display: block;
+  min-width: max-content;
+  padding-left: 28px !important;
 }
 
 /* Preserve whitespace in all Prism elements */
@@ -254,7 +256,15 @@ mark.line-change-deletion {
   background-color: rgba(0, 0, 0, 0.02);
 }
 
+.diff-line:hover .split-line-code {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
 .dark .diff-line:hover td.line-code {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.dark .diff-line:hover .split-line-code {
   background-color: rgba(255, 255, 255, 0.03);
 }
 
@@ -262,7 +272,15 @@ mark.line-change-deletion {
   background-color: rgba(0, 0, 0, 0.02);
 }
 
+.diff-line:hover .split-line-code.line-code-modified {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
 .dark .diff-line:hover td.line-code.line-code-modified {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.dark .diff-line:hover .split-line-code.line-code-modified {
   background-color: rgba(255, 255, 255, 0.03);
 }
 
@@ -271,78 +289,201 @@ mark.line-change-deletion {
   color: rgba(27,31,35,.6);
 }
 
+.diff-line:hover .split-line-num {
+  color: rgba(27,31,35,.6);
+}
+
 .dark .diff-line:hover td.line-num {
   color: rgba(139,148,158,.6);
 }
 
-/* Split view table styles */
-.split-diff-table {
+.dark .diff-line:hover .split-line-num {
+  color: rgba(139,148,158,.6);
+}
+
+/* Split view layout */
+.split-diff-surface {
   width: 100%;
 }
 
-/* Line number columns */
-.split-diff-table td.line-num {
-  width: 50px;
-  min-width: 50px;
-  max-width: 50px;
+.split-diff-table {
+  width: 100%;
+  table-layout: fixed;
 }
 
-/* Code columns */
-.split-diff-table td.line-code {
-  width: 50%;
+.split-diff-col-num {
+  width: var(--size-line-number);
 }
 
-.split-diff-table td.line-code.line-code-modified {
-  background-color: transparent;
+.split-diff-col-source {
+  width: auto;
 }
 
-.split-diff-table td.line-code.line-code-addition,
-.split-diff-table td.line-code.line-code-deletion {
-  background-clip: padding-box;
+.split-diff-line-row td.line-num {
+  width: var(--size-line-number);
+  min-width: var(--size-line-number);
+  max-width: var(--size-line-number);
+}
+
+.split-source-cell {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.split-source-cell > button {
+  left: 4px;
+  z-index: 3;
+}
+
+.split-source-content {
+  min-width: max-content;
+  will-change: transform;
+}
+
+.split-code-empty {
+  display: block;
+  min-height: var(--line-height-code);
+}
+
+.split-source-content-wrap {
+  min-width: 100%;
+}
+
+.split-source-content-wrap code[class*="language-"] {
+  min-width: 100%;
+}
+
+.split-column-scrollbars {
+  display: grid;
+  grid-template-columns: var(--size-line-number) minmax(0, 1fr) var(--size-line-number) minmax(0, 1fr);
+  border-top: 1px solid #e1e4e8;
+  background: #f6f8fa;
+}
+
+.dark .split-column-scrollbars {
+  border-top-color: #30363d;
+  background: #161b22;
+}
+
+.split-column-scrollbar-gutter {
+  border-right: 1px solid #e1e4e8;
+}
+
+.dark .split-column-scrollbar-gutter {
+  border-right-color: #30363d;
+}
+
+.split-column-scrollbar-panel:first-of-type {
+  border-right: 2px solid #e1e4e8;
+}
+
+.dark .split-column-scrollbar-panel:first-of-type {
+  border-right-color: #30363d;
+}
+
+.split-column-scrollbar-panel {
+  min-width: 0;
+  padding: 6px 8px 8px;
+}
+
+.split-column-scrollbar-label {
+  margin-bottom: 4px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #586069;
+}
+
+.dark .split-column-scrollbar-label {
+  color: #8b949e;
+}
+
+.split-column-scrollbar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(88, 96, 105, 0.45) transparent;
+}
+
+.split-column-scrollbar::-webkit-scrollbar {
+  height: 10px;
+}
+
+.split-column-scrollbar::-webkit-scrollbar-track {
+  background: rgba(27, 31, 35, 0.06);
+  border-radius: 999px;
+}
+
+.split-column-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(88, 96, 105, 0.45);
+  border-radius: 999px;
+}
+
+.dark .split-column-scrollbar::-webkit-scrollbar-track {
+  background: rgba(240, 246, 252, 0.08);
+}
+
+.dark .split-column-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(139, 148, 158, 0.5);
+}
+
+.split-column-scrollbar-hidden {
+  visibility: hidden;
+}
+
+.split-column-scrollbar-content {
+  height: 1px;
 }
 
 /* Range selection highlight */
 .line-selected td.line-code,
-td.line-selected.line-code {
+td.line-selected.line-code,
+.line-selected.split-line-code {
   background-color: rgba(3, 102, 214, 0.1) !important;
 }
 
 .line-selected td.line-num,
-td.line-selected.line-num {
+td.line-selected.line-num,
+.line-selected.split-line-num {
   background-color: rgba(3, 102, 214, 0.15) !important;
   color: rgba(3, 102, 214, 0.8) !important;
 }
 
 .dark .line-selected td.line-code,
-.dark td.line-selected.line-code {
+.dark td.line-selected.line-code,
+.dark .line-selected.split-line-code {
   background-color: rgba(31, 111, 235, 0.15) !important;
 }
 
 .dark .line-selected td.line-num,
-.dark td.line-selected.line-num {
+.dark td.line-selected.line-num,
+.dark .line-selected.split-line-num {
   background-color: rgba(31, 111, 235, 0.2) !important;
   color: rgba(31, 111, 235, 0.8) !important;
 }
 
 /* Persistent range highlight for saved comments */
 .line-commented-range td.line-code,
-td.line-commented-range.line-code {
+td.line-commented-range.line-code,
+.line-commented-range.split-line-code {
   background-color: rgba(3, 102, 214, 0.12) !important;
   border-left: 3px solid rgba(3, 102, 214, 0.6) !important;
 }
 
 .line-commented-range td.line-num,
-td.line-commented-range.line-num {
+td.line-commented-range.line-num,
+.line-commented-range.split-line-num {
   background-color: rgba(3, 102, 214, 0.15) !important;
 }
 
 .dark .line-commented-range td.line-code,
-.dark td.line-commented-range.line-code {
+.dark td.line-commented-range.line-code,
+.dark .line-commented-range.split-line-code {
   background-color: rgba(31, 111, 235, 0.15) !important;
   border-left: 3px solid rgba(31, 111, 235, 0.5) !important;
 }
 
 .dark .line-commented-range td.line-num,
-.dark td.line-commented-range.line-num {
+.dark td.line-commented-range.line-num,
+.dark .line-commented-range.split-line-num {
   background-color: rgba(31, 111, 235, 0.18) !important;
 }

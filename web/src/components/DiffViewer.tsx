@@ -26,6 +26,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
   const [fileViewMode, setFileViewMode] = useState<'list' | 'tree'>('list')
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set())
   const [wrapLines, setWrapLines] = useState<boolean>(false)
+  const [syncHorizontalScroll, setSyncHorizontalScroll] = useState<boolean>(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
 
   const { data, loading, error, refetch } = useDiff(diffType)
@@ -72,6 +73,9 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
 
     const savedWrapLines = localStorage.getItem('wrapLines')
     if (savedWrapLines !== null) setWrapLines(savedWrapLines === 'true')
+
+    const savedSyncHorizontalScroll = localStorage.getItem('syncHorizontalScroll')
+    if (savedSyncHorizontalScroll !== null) setSyncHorizontalScroll(savedSyncHorizontalScroll === 'true')
   }, [])
 
   // Save preferences using the custom hook
@@ -81,6 +85,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
   useLocalStorage('sidebarView', fileViewMode)
   useLocalStorage('collapsedFolders', collapsedFolders)
   useLocalStorage('wrapLines', wrapLines)
+  useLocalStorage('syncHorizontalScroll', syncHorizontalScroll)
 
   // Auto-select first file when data loads
   useEffect(() => {
@@ -170,7 +175,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
     <div className={`flex flex-col h-screen bg-white dark:bg-[#0d1117] ${viewMode === 'split' ? 'split-view-active' : ''}`}>
       {/* Header - GitHub style dark header */}
       <header className="bg-[#24292e] dark:bg-[#161b22] text-white border-b border-[#e1e4e8] dark:border-[#30363d]">
-        <div className="max-w-[1280px] mx-auto px-4 py-4">
+        <div className="px-4 py-4">
           <div className="flex items-center justify-between flex-nowrap">
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-semibold">vibedifftastic</h1>
@@ -248,15 +253,24 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
               Wrap Lines
             </button>
 
+            <button
+              onClick={() => { setSyncHorizontalScroll(!syncHorizontalScroll); }}
+              className={`${getButtonClassName(syncHorizontalScroll, 'single')} disabled:opacity-50 disabled:cursor-not-allowed`}
+              title={wrapLines ? 'Unavailable while line wrapping is enabled' : 'Toggle synced horizontal scrolling'}
+              disabled={wrapLines}
+            >
+              Sync Horizontal Scroll
+            </button>
+
             <DarkModeToggle />
             </div>
           </div>
         </div>
       </header>
 
-      <div className="flex max-w-[1280px] mx-auto min-h-[calc(100vh-65px)] w-full">
+      <div className="flex flex-1 min-h-0 w-full min-w-0">
         {/* Sidebar */}
-        <div className="w-[260px] bg-[#fafbfc] dark:bg-[#0d1117] border-r border-[#e1e4e8] dark:border-[#30363d] p-4 overflow-y-auto">
+        <div className="w-[260px] shrink-0 min-h-0 bg-[#fafbfc] dark:bg-[#0d1117] border-r border-[#e1e4e8] dark:border-[#30363d] p-4 overflow-y-auto">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-[#24292e] dark:text-[#c9d1d9]">
               Files changed ({data?.files.length ?? 0})
@@ -293,7 +307,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
         </div>
 
         {/* Main Content */}
-        <div className="flex-1 bg-white dark:bg-[#0d1117] p-4 overflow-y-auto">
+        <div className="flex-1 min-w-0 min-h-0 bg-white dark:bg-[#0d1117] p-4 overflow-y-auto">
         {(() => {
           // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
           if (loading) {
@@ -333,6 +347,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
                 getCommentRangeLines={getCommentRangeLines}
                 onDeleteComment={deleteComment}
                 wrapLines={wrapLines}
+                syncHorizontalScroll={syncHorizontalScroll}
               />
             ))}
           </div>
@@ -352,6 +367,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
               getCommentRangeLines={getCommentRangeLines}
               onDeleteComment={deleteComment}
               wrapLines={wrapLines}
+              syncHorizontalScroll={syncHorizontalScroll}
             />
           </div>
             )
@@ -397,6 +413,7 @@ export default function DiffViewer({ className = '' }: DiffViewerProps): React.R
           })
         }}
         wrapLines={wrapLines}
+        syncHorizontalScroll={syncHorizontalScroll}
       />
       </div>
     </div>

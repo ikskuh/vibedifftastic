@@ -340,8 +340,10 @@ export function DiffLineSplitSide({
   isInSelection = false,
   isInCommentRange = false,
   wrapLines = false,
+  scrollOffset = 0,
   onMouseEnter,
-  onMouseLeave
+  onMouseLeave,
+  onWheel
 }: {
   line: DiffLineType
   side: 'lhs' | 'rhs'
@@ -350,8 +352,10 @@ export function DiffLineSplitSide({
   isInSelection?: boolean
   isInCommentRange?: boolean
   wrapLines?: boolean
+  scrollOffset?: number
   onMouseEnter?: () => void
   onMouseLeave?: () => void
+  onWheel?: React.WheelEventHandler<HTMLTableCellElement>
 }): React.ReactElement {
   const sideData = side === 'lhs' ? line.lhs : line.rhs
   const { numClass, codeClass, prefix, useChangeColoring } = getSplitSideStyle(line, side)
@@ -366,7 +370,14 @@ export function DiffLineSplitSide({
     return (
       <>
         <td className="line-num line-empty-side w-[50px] min-w-[50px] px-[10px] text-center select-none border-r border-[#e1e4e8] dark:border-[#30363d]"></td>
-        <td className={`line-code line-empty-side px-[10px] py-0 relative ${side === 'lhs' ? 'border-r-2 border-r-[#e1e4e8] dark:border-r-[#30363d]' : ''}`}></td>
+        <td
+          className={`line-code split-source-cell line-empty-side px-[10px] py-0 relative ${side === 'lhs' ? 'border-r-2 border-r-[#e1e4e8] dark:border-r-[#30363d]' : ''}`}
+          data-source-side={side}
+        >
+          <div className="split-source-content split-source-content-empty" data-source-content-side={side}>
+            <span className="split-code-empty" aria-hidden="true"></span>
+          </div>
+        </td>
       </>
     )
   }
@@ -381,13 +392,21 @@ export function DiffLineSplitSide({
         {sideData.lineNumber}
       </td>
       <td
-        className={`line-code px-[10px] py-0 relative ${wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'} ${codeClass} ${side === 'lhs' ? 'border-r-2 border-r-[#e1e4e8] dark:border-r-[#30363d]' : ''} ${isInSelection ? 'line-selected' : ''} ${isInCommentRange ? 'line-commented-range' : ''}`}
+        className={`line-code split-source-cell px-[10px] py-0 relative ${wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'} ${codeClass} ${side === 'lhs' ? 'border-r-2 border-r-[#e1e4e8] dark:border-r-[#30363d]' : ''} ${isInSelection ? 'line-selected' : ''} ${isInCommentRange ? 'line-commented-range' : ''}`}
         data-prefix={prefix}
+        data-source-side={side}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
+        onWheel={onWheel}
       >
-        <code className={`language-${language}`} dangerouslySetInnerHTML={{ __html: highlighted }} />
         <AddCommentButton onDragStart={onDragStart} />
+        <div
+          className={`split-source-content ${wrapLines ? 'split-source-content-wrap' : ''}`}
+          data-source-content-side={side}
+          style={wrapLines ? undefined : { transform: `translateX(-${String(scrollOffset)}px)` }}
+        >
+          <code className={`language-${language}`} dangerouslySetInnerHTML={{ __html: highlighted }} />
+        </div>
       </td>
     </>
   )
