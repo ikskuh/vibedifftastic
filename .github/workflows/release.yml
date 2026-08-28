@@ -26,7 +26,7 @@ jobs:
             artifact_name: vibedifftastic-windows-amd64.exe
             binary_path: target/release/vibedifftastic.exe
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
